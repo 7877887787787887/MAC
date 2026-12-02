@@ -55,6 +55,7 @@ jobs:
           sed -i '' 's/var kbps = 1500/var kbps = 10000/' "$file"
           sed -i '' 's/var keyframeSeconds = 10.0/var keyframeSeconds = 2.0/' "$file"
           sed -i '' 's/var mode = Mode.performance/var mode = Mode.quality/' "$file"
+          sed -i '' 's/keyframeSeconds: 10, highProfile: true/keyframeSeconds: 2, highProfile: true/' "$file"
           grep -nE 'var fps|scalePercent|var kbps|keyframeSeconds|var mode' "$file"
 
       - name: Build unsigned XCTest runner
@@ -90,19 +91,7 @@ jobs:
           test -f "$EXT_PATH/iPhoneUse"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
           lipo "$APP_PATH/PlugIns/iPhoneUse.xctest/iPhoneUse" -verify_arch arm64
-          mkdir -p export/Payload/iPhoneUseControl.app
-          xcrun --sdk iphoneos swiftc -swift-version 5 -target arm64-apple-ios16.0 -parse-as-library ../../../custom-build/ios/IPhoneUseControl.swift -framework UIKit -framework Foundation -o export/Payload/iPhoneUseControl.app/IPhoneUseControl
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string iPhoneUseControl' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.leeguoo.iphone-use.control' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleName string iPhoneUseControl' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleDisplayName string iPhone Use Control' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleShortVersionString string 1.0' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 1' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :UIDeviceFamily array' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :UIDeviceFamily:0 integer 1' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :UIDeviceFamily:1 integer 2' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' export/Payload/iPhoneUseControl.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' export/Payload/iPhoneUseControl.app/Info.plist
+          mkdir -p export/Payload
           cp -R "$APP_PATH" export/Payload/
           cd export
           zip -qry iphone-use-hybrid-runner-unsigned.ipa Payload
