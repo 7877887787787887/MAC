@@ -85,7 +85,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' "$APP_PATH/Info.plist"
           EXT_PATH="$APP_PATH/PlugIns/iPhoneUse.xctest"
           test -f "$EXT_PATH/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.leeguoo.iphone-use.remote.iPhoneUse' "$EXT_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.leeguoo.iphone-use.remote.xctrunner.iPhoneUse' "$EXT_PATH/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$EXT_PATH/Info.plist"
           test -f "$EXT_PATH/iPhoneUse"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
@@ -105,7 +105,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true' export/Payload/iPhoneUseControl.app/Info.plist
           cp -R "$APP_PATH" export/Payload/
           cd export
-          zip -qry iphone-use-visible-runner-unsigned.ipa Payload
+          zip -qry iphone-use-hybrid-runner-unsigned.ipa Payload
           unzip -tq iphone-use-visible-runner-unsigned.ipa
           shasum -a 256 iphone-use-visible-runner-unsigned.ipa > iphone-use-visible-runner-unsigned.ipa.sha256
           shasum -a 256 -c iphone-use-visible-runner-unsigned.ipa.sha256
@@ -115,7 +115,7 @@ jobs:
         with:
           if-no-files-found: warn
           retention-days: 2
-          name: iphone-use-visible-runner-v0.27.34
+          name: iphone-use-hybrid-runner-v0.27.34
           path: |
             iphone-use/runner/IPhoneUseRunner/export/iphone-use-visible-runner-unsigned.ipa
             iphone-use/runner/IPhoneUseRunner/export/iphone-use-visible-runner-unsigned.ipa.sha256
