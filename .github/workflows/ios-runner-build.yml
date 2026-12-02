@@ -1,0 +1,81 @@
+name: Build iPhoneUse runner (macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/ios-runner-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Checkout runner source
+        uses: actions/checkout@v4
+        with:
+          repository: leeguooooo/iphone-use
+          ref: v0.27.34
+          path: iphone-use
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Build unsigned XCTest runner
+        working-directory: iphone-use/runner/IPhoneUseRunner
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing \
+            -project IPhoneUseRunner.xcodeproj \
+            -scheme IPhoneUseRunner \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0
+
+      - name: Validate runner bundle
+        working-directory: iphone-use/runner/IPhoneUseRunner
+        run: |
+          set -euo pipefail
+          app="$(find build/Build/Products -type d -name "iPhoneUse-Runner.app" -print -quit)"
+          test -n "$app"
+          test -f "$app/Info.plist"
+          test -f "$app/PlugIns/iPhoneUse.xctest/Info.plist"
+          test -f "$app/PlugIns/iPhoneUse.xctest/iPhoneUse"
+          app_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+          test_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/PlugIns/iPhoneUse.xctest/Info.plist")
+          echo "host=$app_id"
+          echo "test=$test_id"
+          test "$app_id" = "com.leeguoo.iphone-use.runner"
+          test "$test_id" = "com.leeguoo.iphone-use.runner.iPhoneUse"
+          lipo "$app/PlugIns/iPhoneUse.xctest/iPhoneUse" -verify_arch arm64
+
+      - name: Package unsigned IPA
+        working-directory: iphone-use/runner/IPhoneUseRunner
+        run: |
+          set -euo pipefail
+          app="$(find build/Build/Products -type d -name "iPhoneUse-Runner.app" -print -quit)"
+          rm -rf export
+          mkdir -p export/Payload
+          cp -R "$app" export/Payload/
+          cd export
+          zip -qry iphone-use-runner-unsigned.ipa Payload
+          unzip -tq iphone-use-runner-unsigned.ipa
+          shasum -a 256 iphone-use-runner-unsigned.ipa | tee iphone-use-runner-unsigned.ipa.sha256
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-use-runner-v0.27.34-unsigned
+          retention-days: 7
+          path: |
+            iphone-use/runner/IPhoneUseRunner/export/iphone-use-runner-unsigned.ipa
+            iphone-use/runner/IPhoneUseRunner/export/iphone-use-runner-unsigned.ipa.sha256
