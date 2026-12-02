@@ -1,5 +1,5 @@
 name: Build DeviceKit Photos IPA
-# Rebuild when the source fork receives a new Photos-library fix.
+# Rebuild when the source fork receives a new Photos-library fix or video support.
 
 on:
   workflow_dispatch:
