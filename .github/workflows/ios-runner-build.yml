@@ -54,8 +54,8 @@ jobs:
           test_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/PlugIns/iPhoneUse.xctest/Info.plist")
           echo "host=$app_id"
           echo "test=$test_id"
-          test "$app_id" = "com.leeguoo.iphone-use.runner"
-          test "$test_id" = "com.leeguoo.iphone-use.runner.iPhoneUse"
+          test "$app_id" = "com.leeguoo.iphone-use.runner.xctrunner"
+          test "$test_id" = "com.leeguoo.iphone-use.runner"
           lipo "$app/PlugIns/iPhoneUse.xctest/iPhoneUse" -verify_arch arm64
 
       - name: Package unsigned IPA
