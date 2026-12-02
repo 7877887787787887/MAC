@@ -106,9 +106,9 @@ jobs:
           cp -R "$APP_PATH" export/Payload/
           cd export
           zip -qry iphone-use-hybrid-runner-unsigned.ipa Payload
-          unzip -tq iphone-use-visible-runner-unsigned.ipa
-          shasum -a 256 iphone-use-visible-runner-unsigned.ipa > iphone-use-visible-runner-unsigned.ipa.sha256
-          shasum -a 256 -c iphone-use-visible-runner-unsigned.ipa.sha256
+          unzip -tq iphone-use-hybrid-runner-unsigned.ipa
+          shasum -a 256 iphone-use-hybrid-runner-unsigned.ipa > iphone-use-hybrid-runner-unsigned.ipa.sha256
+          shasum -a 256 -c iphone-use-hybrid-runner-unsigned.ipa.sha256
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
@@ -117,8 +117,8 @@ jobs:
           retention-days: 2
           name: iphone-use-hybrid-runner-v0.27.34
           path: |
-            iphone-use/runner/IPhoneUseRunner/export/iphone-use-visible-runner-unsigned.ipa
-            iphone-use/runner/IPhoneUseRunner/export/iphone-use-visible-runner-unsigned.ipa.sha256
+            iphone-use/runner/IPhoneUseRunner/export/iphone-use-hybrid-runner-unsigned.ipa
+            iphone-use/runner/IPhoneUseRunner/export/iphone-use-hybrid-runner-unsigned.ipa.sha256
             custom-build/build-metadata/appium-ios-compatibility.json
 
       - name: Upload package log
