@@ -1,0 +1,35 @@
+name: Overdrive encrypted native build
+on:
+  push:
+    branches: [overdrive-metal-build-20261213]
+    paths: ['.github/workflows/overdrive-build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare one-use encrypted channel
+        run: |
+          python3 -m venv "$RUNNER_TEMP/transport"
+          "$RUNNER_TEMP/transport/bin/pip" install cryptography==51.0.1
+          "$RUNNER_TEMP/transport/bin/python" confidential-build.py keygen "$RUNNER_TEMP/channel"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overdrive-public-key-${{ github.run_id }}
+          path: ${{ runner.temp }}/channel/public.pem
+          retention-days: 1
+      - name: Receive encrypted input and compile privately
+        run: '"$RUNNER_TEMP/transport/bin/python" confidential-build.py worker "$RUNNER_TEMP/channel" client-public.pem'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Overdrive-encrypted-result-${{ github.run_id }}
+          path: ${{ runner.temp }}/channel/encrypted-result/*
+          retention-days: 2
