@@ -112,9 +112,18 @@ import UIKit
             }
             .sheet(isPresented:$showingPhoto){
                 NavigationStack{
-                    if let picture{GhostZoomablePhoto(image:picture).ignoresSafeArea(edges:.bottom)
-                        .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-                        .toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){showingPhoto=false}}}}
+                    if let picture{
+                        GhostZoomablePhoto(image:picture)
+                            .ignoresSafeArea(edges:.bottom)
+                            .navigationTitle(title)
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar{
+                                ToolbarItem(placement:.confirmationAction){
+                                    Button("Done"){showingPhoto=false}
+                                }
+                            }
+                    }
+                }
             }
             .fullScreenCover(isPresented:$camera){
                 GhostCamera{image in
