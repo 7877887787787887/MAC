@@ -1,0 +1,40 @@
+name: Build Ghost Intelligence iOS
+on:
+  push:
+    branches: [build/ghost-intelligence-0.20.12]
+    paths:
+      - 'ghost-intelligence/**'
+      - '.github/workflows/build-ghost-intelligence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runner-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check iPhone build inputs
+        run: |
+          test -f ghost-intelligence/project.yml
+          test -f ghost-intelligence/Sources/GhostAttachments.swift
+          test -f ghost-intelligence/Sources/GhostZoomablePhoto.swift
+          test -f ghost-intelligence/build-ipa.sh
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test message input boundaries
+        run: bash ghost-intelligence/test-messages.sh
+      - name: Check Workspace navigation and exports
+        run: bash ghost-intelligence/test-workspace.sh
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Compile and package unsigned iPhone app
+        run: bash ghost-intelligence/build-ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GhostIntelligence-0.20.12-unsigned-ipa
+          path: ghost-intelligence/output/GhostIntelligence-0.20.12-unsigned.ipa
+          if-no-files-found: error

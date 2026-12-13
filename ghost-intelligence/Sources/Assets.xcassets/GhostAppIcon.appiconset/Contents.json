@@ -1,0 +1,116 @@
+{
+  "images": [
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-40.png",
+      "size": "20x20",
+      "scale": "2x"
+    },
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-60.png",
+      "size": "20x20",
+      "scale": "3x"
+    },
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-58.png",
+      "size": "29x29",
+      "scale": "2x"
+    },
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-87.png",
+      "size": "29x29",
+      "scale": "3x"
+    },
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-80.png",
+      "size": "40x40",
+      "scale": "2x"
+    },
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-120.png",
+      "size": "40x40",
+      "scale": "3x"
+    },
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-120.png",
+      "size": "60x60",
+      "scale": "2x"
+    },
+    {
+      "idiom": "iphone",
+      "filename": "Ghost-180.png",
+      "size": "60x60",
+      "scale": "3x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-20.png",
+      "size": "20x20",
+      "scale": "1x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-40.png",
+      "size": "20x20",
+      "scale": "2x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-29.png",
+      "size": "29x29",
+      "scale": "1x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-58.png",
+      "size": "29x29",
+      "scale": "2x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-40.png",
+      "size": "40x40",
+      "scale": "1x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-80.png",
+      "size": "40x40",
+      "scale": "2x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-76.png",
+      "size": "76x76",
+      "scale": "1x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-152.png",
+      "size": "76x76",
+      "scale": "2x"
+    },
+    {
+      "idiom": "ipad",
+      "filename": "Ghost-167.png",
+      "size": "83.5x83.5",
+      "scale": "2x"
+    },
+    {
+      "idiom": "ios-marketing",
+      "filename": "Ghost-1024.png",
+      "size": "1024x1024",
+      "scale": "1x"
+    }
+  ],
+  "info": {
+    "version": 1,
+    "author": "xcode"
+  }
+}
