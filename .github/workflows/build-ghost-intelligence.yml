@@ -7,7 +7,7 @@ on:
       - '.github/workflows/build-ghost-intelligence.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   runner-check:
     runs-on: ubuntu-latest
@@ -38,3 +38,18 @@ jobs:
           name: GhostIntelligence-0.20.12-unsigned-ipa
           path: ghost-intelligence/output/GhostIntelligence-0.20.12-unsigned.ipa
           if-no-files-found: error
+      - name: Publish versioned unsigned IPA release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=ghost-intelligence-v0.20.12
+          ipa=ghost-intelligence/output/GhostIntelligence-0.20.12-unsigned.ipa
+          test -s "$ipa"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$ipa" --clobber
+          else
+            gh release create "$tag" "$ipa" --target "$GITHUB_SHA" \
+              --title "Ghost Intelligence 0.20.12 (unsigned)" \
+              --notes "Built from the matching source on the build/ghost-intelligence-0.20.12 branch. Unsigned iOS app; requires signing before installation on an iPhone. The build run compiles the app and checks the package contents."
+          fi
