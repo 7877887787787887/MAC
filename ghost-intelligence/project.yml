@@ -21,10 +21,9 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Dictate messages using the on-device microphone.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Convert speech to text on this device.
-        MARKETING_VERSION: "0.20.12"
-        CURRENT_PROJECT_VERSION: "212"
+        MARKETING_VERSION: "0.20.13"
+        CURRENT_PROJECT_VERSION: "213"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
-

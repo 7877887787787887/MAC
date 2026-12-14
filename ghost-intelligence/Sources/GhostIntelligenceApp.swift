@@ -9,12 +9,12 @@ struct GhostIntelligenceApp: App {
     @StateObject private var voice=GhostVoice()
     @AppStorage("native.theme") private var theme="dark"
     @Environment(\.scenePhase) private var phase
-    @State private var tab=4
+    @State private var tab=0
     var body: some Scene {
         WindowGroup {
             GhostPrivacyGate(store:store,voice:voice) {
             TabView(selection:$tab) {
-                GhostWorkspaceView().tabItem{Label("Workspace",systemImage:"rectangle.connected.to.line.below")}.tag(4)
+                GhostWorkspaceView(store:store,voice:voice,tab:$tab).tabItem{Label("Workspace",systemImage:"rectangle.connected.to.line.below")}.tag(4)
                 GhostRoot(store:store,voice:voice,tab:$tab).tabItem{Label("Chat",systemImage:"bubble.left.and.bubble.right")}.tag(0)
                 GhostLibrary(store:store,tab:$tab).tabItem{Label("Library",systemImage:"books.vertical")}.tag(1)
                 GhostTools(store:store,voice:voice,tab:$tab).tabItem{Label("Tools",systemImage:"square.grid.2x2")}.tag(2)
@@ -293,7 +293,7 @@ struct GhostIntelligenceApp: App {
                 }
                 if entry.text.isEmpty {Text("Working...").font(.subheadline).foregroundStyle(.secondary)}
                 else if entry.streaming {Text(entry.text).textSelection(.enabled)}
-                else {Text(markdown).font(chatSize==0 ? .body:.system(size:CGFloat(chatSize))).textSelection(.enabled).lineSpacing(4)}
+                else { GhostReplyContent(text: entry.text, chatSize: chatSize, allowCopy: copyEnabled, allowShare: shareEnabled) }
                 if !entry.activity.isEmpty {
                     DisclosureGroup("Task activity"){
                         VStack(alignment:.leading,spacing:5){
@@ -352,10 +352,50 @@ struct GhostIntelligenceApp: App {
             }.frame(maxWidth:.infinity,alignment:.leading)
         }
     }
-    private var markdown:AttributedString {
-        (try? AttributedString(markdown:entry.text,options:.init(interpretedSyntax:.inlineOnlyPreservingWhitespace))) ?? AttributedString(entry.text)
+}
+@MainActor private struct GhostReplyContent: View {
+    let text: String
+    let chatSize: Double
+    let allowCopy: Bool
+    let allowShare: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(GhostReplyBlock.parse(text).enumerated()), id: \.offset) { _, block in
+                switch block {
+                case let .prose(value):
+                    if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text((try? AttributedString(markdown: value, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(value))
+                            .font(chatSize == 0 ? .body : .system(size: CGFloat(chatSize)))
+                            .textSelection(.enabled).lineSpacing(4)
+                    }
+                case let .code(language, source):
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(language.isEmpty ? "Code" : language).font(.caption.weight(.semibold))
+                            Spacer()
+                            if allowCopy {
+                                Button { UIPasteboard.general.string = source } label: { Image(systemName: "doc.on.doc") }
+                                    .accessibilityLabel("Copy code")
+                            }
+                            if allowShare {
+                                ShareLink(item: source) { Image(systemName: "square.and.arrow.up") }
+                                    .accessibilityLabel("Share code")
+                            }
+                        }.foregroundStyle(.secondary)
+                        ScrollView(.horizontal) {
+                            Text(verbatim: source).font(.system(.footnote, design: .monospaced))
+                                .textSelection(.enabled)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(12)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
 @MainActor struct GhostActionCard: View {
     let action:GhostAction
     @State private var expanded=true
@@ -384,4 +424,3 @@ struct GhostIntelligenceApp: App {
         return String(decoding:pretty,as:UTF8.self)
     }
 }
-

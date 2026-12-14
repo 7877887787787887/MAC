@@ -1,7 +1,7 @@
 name: Build Ghost Intelligence iOS
 on:
   push:
-    branches: [build/ghost-intelligence-0.20.12]
+    branches: [build/ghost-intelligence-native-0.20.13-mac]
     paths:
       - 'ghost-intelligence/**'
       - '.github/workflows/build-ghost-intelligence.yml'
@@ -27,7 +27,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test message input boundaries
         run: bash ghost-intelligence/test-messages.sh
-      - name: Check Workspace navigation and exports
+      - name: Verify native rendering and code blocks
+        run: bash ghost-intelligence/test-native.sh
+      - name: Check private endpoint policy
         run: bash ghost-intelligence/test-workspace.sh
       - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
@@ -35,21 +37,22 @@ jobs:
         run: bash ghost-intelligence/build-ipa.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: GhostIntelligence-0.20.12-unsigned-ipa
-          path: ghost-intelligence/output/GhostIntelligence-0.20.12-unsigned.ipa
+          name: GhostIntelligence-0.20.13-unsigned-ipa
+          path: ghost-intelligence/output/GhostIntelligence-0.20.13-unsigned.ipa
           if-no-files-found: error
       - name: Publish versioned unsigned IPA release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=ghost-intelligence-v0.20.12
-          ipa=ghost-intelligence/output/GhostIntelligence-0.20.12-unsigned.ipa
+          tag=ghost-intelligence-v0.20.13
+          ipa=ghost-intelligence/output/GhostIntelligence-0.20.13-unsigned.ipa
           test -s "$ipa"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$ipa" --clobber
+            echo "Refusing to overwrite the existing release $tag" >&2
+            exit 1
           else
             gh release create "$tag" "$ipa" --target "$GITHUB_SHA" \
-              --title "Ghost Intelligence 0.20.12 (unsigned)" \
-              --notes "Built from the matching source on the build/ghost-intelligence-0.20.12 branch. Unsigned iOS app; requires signing before installation on an iPhone. The build run compiles the app and checks the package contents."
+              --title "Ghost Intelligence 0.20.13 (unsigned)" \
+              --notes "Built from the matching source on the build/ghost-intelligence-native-0.20.13-mac branch. Unsigned iOS app; requires signing before installation on an iPhone. The build run compiles the app and checks the package contents."
           fi
