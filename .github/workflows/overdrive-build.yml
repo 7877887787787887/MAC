@@ -1,4 +1,4 @@
-name: Overdrive encrypted native build
+name: Overdrive encrypted simulator verification
 on:
   push:
     branches: [overdrive-metal-build-20261213]
@@ -38,3 +38,4 @@ jobs:
       - name: Require a successful private build
         if: always()
         run: '"$RUNNER_TEMP/transport/bin/python" confidential-build.py verify-result "$RUNNER_TEMP/channel"'
+
