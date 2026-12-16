@@ -8,7 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,11 +25,16 @@ jobs:
         with:
           name: Overdrive-public-key-${{ github.run_id }}
           path: ${{ runner.temp }}/channel/public.pem
-          retention-days: 1
+          retention-days: 14
       - name: Receive encrypted input and compile privately
         run: '"$RUNNER_TEMP/transport/bin/python" confidential-build.py worker "$RUNNER_TEMP/channel" client-public.pem'
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Overdrive-encrypted-result-${{ github.run_id }}
           path: ${{ runner.temp }}/channel/encrypted-result/*
-          retention-days: 2
+          retention-days: 14
+          if-no-files-found: error
+      - name: Require a successful private build
+        if: always()
+        run: '"$RUNNER_TEMP/transport/bin/python" confidential-build.py verify-result "$RUNNER_TEMP/channel"'

@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import os
+import signal
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
@@ -85,7 +86,7 @@ def extract(data, dest):
             raise ValueError('Unpacked size exceeds transfer budget')
         for info in archive.infolist():
             path = PurePosixPath(info.filename)
-            if (not path.parts or path.is_absolute() or '..' in path.parts or '\\' in info.filename
+            if (info.orig_filename != info.filename or not path.parts or path.is_absolute() or '..' in path.parts or '\\' in info.filename
                     or ':' in info.filename or info.filename in names or (info.external_attr >> 16) & 0o170000 == 0o120000):
                 raise ValueError('Unsafe archive entry')
             names.add(info.filename)
@@ -104,6 +105,39 @@ def fetch(url):
     if len(data) > 80_000_000:
         raise ValueError('Transfer exceeds size budget')
     return data
+
+
+def run_build(command, work, env, log, timeout=1200, heartbeat=30):
+    """Keep compiler output private while reporting liveness and a real exit status."""
+    started = time.monotonic()
+    with subprocess.Popen(command, cwd=work, env=env, stdout=log,
+                          stderr=subprocess.STDOUT, start_new_session=os.name == 'posix') as process:
+        while True:
+            remaining = timeout - (time.monotonic() - started)
+            try:
+                return process.wait(timeout=max(0, min(heartbeat, remaining)))
+            except subprocess.TimeoutExpired:
+                if time.monotonic() - started >= timeout:
+                    # Stop the compiler/simulator children too, before collecting outputs.
+                    if os.name == 'posix':
+                        os.killpg(process.pid, signal.SIGKILL)
+                    else:
+                        process.kill()
+                    process.wait()
+                    print('Private build timed out.', flush=True)
+                    return 124
+                print('Private build running.', flush=True)
+
+
+def verify_result(folder):
+    folder = Path(folder)
+    status = json.loads((folder / 'build-status.json').read_text())['status']
+    if status != 0:
+        raise RuntimeError('Private build failed; inspect the encrypted receipt and log')
+    for name in ['result.json', 'result.bin']:
+        if not (folder / 'encrypted-result' / name).is_file():
+            raise RuntimeError('Encrypted result missing')
+    print('Private build completed successfully; device verification is still separate.')
 
 
 def run_worker(folder, client_key):
@@ -132,6 +166,7 @@ def run_worker(folder, client_key):
     for name, expected in info['files'].items():
         if sha((work / name).read_bytes()) != expected:
             raise ValueError('Build input digest mismatch')
+    print('Encrypted input authenticated. Starting private build.', flush=True)
     # No GitHub token or action service credentials enter the private build.
     env = {k: v for k, v in os.environ.items() if k in {
         'PATH', 'HOME', 'TMPDIR', 'USER', 'LOGNAME', 'DEVELOPER_DIR', 'LANG', 'LC_ALL'}}
@@ -139,11 +174,9 @@ def run_worker(folder, client_key):
     output = folder / 'result'
     output.mkdir()
     with (output / 'build.log').open('wb') as log:
-        try:
-            status = subprocess.run(['bash', 'build.sh'], cwd=work, env=env,
-                                    stdout=log, stderr=subprocess.STDOUT, timeout=840).returncode
-        except subprocess.TimeoutExpired:
-            status = 124
+        status = run_build(['bash', 'build.sh'], work, env, log)
+    (folder / 'build-status.json').write_bytes(canon({'status': status}))
+    print('Private build finished. Encrypting diagnostics and outputs.', flush=True)
     for name in ['ios/Overdrive-iOS27-unsigned.ipa', 'ios/Overdrive-shell.zip', 'ios/shell.json',
                  'ios/Overdrive.swift', 'ios/MetalRenderer.swift']:
         src = work / name
@@ -169,7 +202,7 @@ def run_worker(folder, client_key):
     result.mkdir()
     (result / 'result.json').write_bytes(canon(meta))
     (result / 'result.bin').write_bytes(cipher)
-    print('Encrypted build result ready. Read the private receipt for verification status.')
+    print('Encrypted build result ready. Read the private receipt for verification status.', flush=True)
 
 
 def main():
@@ -178,6 +211,8 @@ def main():
         keygen(sys.argv[2])
     elif command == 'worker':
         run_worker(sys.argv[2], sys.argv[3])
+    elif command == 'verify-result':
+        verify_result(sys.argv[2])
     elif command == 'seal':
         source, recipient, sender, context, dest = sys.argv[2:]
         meta, cipher = seal(Path(source).read_bytes(), public(recipient), private(sender), context)
