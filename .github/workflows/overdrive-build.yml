@@ -39,3 +39,4 @@ jobs:
         if: always()
         run: '"$RUNNER_TEMP/transport/bin/python" confidential-build.py verify-result "$RUNNER_TEMP/channel"'
 
+# Encrypted verification checks/swift-qa/cycle1
