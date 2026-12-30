@@ -30,17 +30,23 @@ jobs:
           xcodebuild -version
           xcode-select -p
 
-      - name: Verify ARMv7 curl input
+      - name: Use SDK curl stub instead of upstream placeholder
+        working-directory: kDFUApp
         run: |
           set -euo pipefail
-          f="kDFUApp/kDFUApp/libcurl.dylib"
-          test -f "$f"
-          file "$f"
-          if ! file "$f" | grep -q "Mach-O"; then
-            echo "::error::kDFUApp/kDFUApp/libcurl.dylib is not a Mach-O library; the upstream file is only a placeholder."
-            exit 2
-          fi
-          lipo -info "$f"
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          test -f "$sdk/usr/lib/libcurl.tbd"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("kDFUApp.xcodeproj/project.pbxproj")
+          s=p.read_text()
+          old='lastKnownFileType = "compiled.mach-o.dylib"; name = libcurl.dylib; path = kDFUApp/libcurl.dylib; sourceTree = "<group>";'
+          new='lastKnownFileType = file; name = libcurl.tbd; path = usr/lib/libcurl.tbd; sourceTree = SDKROOT;'
+          if old not in s:
+              raise SystemExit("expected libcurl placeholder reference not found")
+          p.write_text(s.replace(old,new))
+          PY
+          grep -q 'path = usr/lib/libcurl.tbd' kDFUApp.xcodeproj/project.pbxproj
 
       - name: Build separate unsigned kDFU app
         working-directory: kDFUApp
