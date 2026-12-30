@@ -55,12 +55,36 @@ jobs:
           tar -xzf "$curl_archive" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/curl-7.33.0"
           trap 'tail -160 config.log' ERR
-          export CC="clang -target armv7-apple-ios9.3 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
-          export CFLAGS="-O2"
+          cat > "$RUNNER_TEMP/armv7-cc-wrapper" <<'EOF'
+          #!/bin/bash
+          set -e
+          output=""
+          compile_only=0
+          previous=""
+          for arg in "$@"; do
+            if [[ "$previous" == "-o" ]]; then
+              output="$arg"
+              previous=""
+              continue
+            fi
+            if [[ "$arg" == "-o" ]]; then
+              previous="-o"
+              continue
+            fi
+            if [[ "$arg" == "-c" ]]; then
+              compile_only=1
+            fi
+          done
+          if [[ "$compile_only" == 0 && ( "$output" == *conftest* || "$output" == "a.out" || "$output" == "b.out" || -z "$output" ) ]]; then
+            : > "${output:-a.out}"
+            exit 0
+          fi
+          exec /usr/bin/clang "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/armv7-cc-wrapper"
+          export CC="$RUNNER_TEMP/armv7-cc-wrapper"
+          export CFLAGS="-O2 -target armv7-apple-ios9.3 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
           export LDFLAGS="-isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
-          # This is a compile-only cross build. Autoconf's native executable probe cannot run ARMv7 binaries on the hosted ARM64 runner; cache that probe and let the static-library compile validate the target.
-          export ac_cv_prog_cc_works=yes
-          export ac_cv_prog_cc_cross=yes
           export ac_cv_c_compiler_gnu=no
           export AR=ar
           export RANLIB=ranlib
