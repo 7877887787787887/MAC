@@ -58,7 +58,13 @@ jobs:
           export CC="clang -target armv7-apple-ios9.3 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
           export CFLAGS="-O2"
           export LDFLAGS="-isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
-          # This is a compile-only cross build. Autoconf's native executable probe cannot run ARMv7 binaries on the hosted ARM64 runner; cache that probe and let the static-library compile validate the target.\n          export ac_cv_prog_cc_works=yes\n          export ac_cv_prog_cc_cross=yes\n          export ac_cv_c_compiler_gnu=no\n          export AR=ar\n          export RANLIB=ranlib\n          ./configure --host=arm-apple-darwin --disable-shared --enable-static --with-secure-transport --without-libidn --disable-ldap --disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3 --disable-imap --disable-smtp --disable-gopher --disable-file
+          # This is a compile-only cross build. Autoconf's native executable probe cannot run ARMv7 binaries on the hosted ARM64 runner; cache that probe and let the static-library compile validate the target.
+          export ac_cv_prog_cc_works=yes
+          export ac_cv_prog_cc_cross=yes
+          export ac_cv_c_compiler_gnu=no
+          export AR=ar
+          export RANLIB=ranlib
+          ./configure --host=arm-apple-darwin --disable-shared --enable-static --with-secure-transport --without-libidn --disable-ldap --disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3 --disable-imap --disable-smtp --disable-gopher --disable-file
           make -C lib -j2
           test -f lib/.libs/libcurl.a
           file lib/.libs/libcurl.a
