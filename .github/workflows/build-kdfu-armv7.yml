@@ -43,11 +43,20 @@ jobs:
           install_name_tool -id "@loader_path/libcurl.4.dylib" kDFUApp/kDFUApp/libcurl.dylib
           otool -D kDFUApp/kDFUApp/libcurl.dylib
 
+      - name: Install iPhoneOS 9.3 SDK
+        run: |
+          set -euo pipefail
+          sdk_archive="$RUNNER_TEMP/iPhoneOS9.3.sdk.tar.xz"
+          curl --fail --location --retry 3             "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS9.3.sdk.tar.xz"             --output "$sdk_archive"
+          tar -xJf "$sdk_archive" -C "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/iPhoneOS9.3.sdk/SDKSettings.plist"
+          echo "IPHONEOS93_SDK=$RUNNER_TEMP/iPhoneOS9.3.sdk" >> "$GITHUB_ENV"
+
       - name: Build separate unsigned kDFU app
         working-directory: kDFUApp
         run: |
           set -euo pipefail
-          xcodebuild             -project kDFUApp.xcodeproj             -scheme kDFUApp             -configuration Release             -sdk iphoneos             -destination "generic/platform=iOS"             -derivedDataPath "$RUNNER_TEMP/kdfu-derived"             ARCHS=armv7             VALID_ARCHS=armv7             IPHONEOS_DEPLOYMENT_TARGET=9.3             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             build
+          xcodebuild             -project kDFUApp.xcodeproj             -scheme kDFUApp             -configuration Release             -sdk "$IPHONEOS93_SDK"             -destination "generic/platform=iOS"             -derivedDataPath "$RUNNER_TEMP/kdfu-derived"             ARCHS=armv7             VALID_ARCHS=armv7             IPHONEOS_DEPLOYMENT_TARGET=9.3             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             build
 
       - name: Validate and package separately
         run: |
