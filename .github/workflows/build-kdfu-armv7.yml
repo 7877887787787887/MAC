@@ -2,6 +2,9 @@ name: Build kDFU ARMv7 test artifact
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-kdfu-armv7.yml"
 
 permissions:
   contents: read
@@ -33,17 +36,17 @@ jobs:
           f="kDFUApp/kDFUApp/libcurl.dylib"
           test -f "$f"
           file "$f"
-          test "$(file "$f")" = *"Mach-O"* || {
-            echo "::error::kDFUApp/libcurl.dylib is not a Mach-O library; the upstream file is only a placeholder."
+          if ! file "$f" | grep -q "Mach-O"; then
+            echo "::error::kDFUApp/kDFUApp/libcurl.dylib is not a Mach-O library; the upstream file is only a placeholder."
             exit 2
-          }
+          fi
           lipo -info "$f"
 
       - name: Build separate unsigned kDFU app
         working-directory: kDFUApp
         run: |
           set -euo pipefail
-          xcodebuild             -project kDFUApp.xcodeproj             -scheme kDFUApp             -configuration Release             -sdk iphoneos             -destination "generic/platform=iOS"             -derivedDataPath "$RUNNER_TEMP/kdfu-derived"             ARCHS=armv7             VALID_ARCHS="armv7"             IPHONEOS_DEPLOYMENT_TARGET=9.3             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             build
+          xcodebuild             -project kDFUApp.xcodeproj             -scheme kDFUApp             -configuration Release             -sdk iphoneos             -destination "generic/platform=iOS"             -derivedDataPath "$RUNNER_TEMP/kdfu-derived"             ARCHS=armv7             VALID_ARCHS=armv7             IPHONEOS_DEPLOYMENT_TARGET=9.3             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             build
 
       - name: Validate and package separately
         run: |
