@@ -91,7 +91,7 @@ jobs:
           for f in main AppDelegate ViewController kDFUUtil; do
             clang "${cflags[@]}" -fobjc-arc -c "$src/$f.m" -o "$obj/$f.o"
           done
-          clang -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -fobjc-arc -ObjC -Wl,-dead_strip -o "$out/kDFUApp-test.app/kDFUApp_" "${core_objects[@]}" "$obj/partialzip.o" "$obj/main.o" "$obj/AppDelegate.o" "$obj/ViewController.o" "$obj/kDFUUtil.o" "$RUNNER_TEMP/curl-7.33.0/lib/.libs/libcurl.a" -framework UIKit -framework Foundation -framework CoreFoundation -framework IOKit -framework Security -framework CFNetwork -framework CommonCrypto -lz -lbz2 -liconv -lobjc
+          clang -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -fobjc-arc -ObjC -Wl,-dead_strip -o "$out/kDFUApp-test.app/kDFUApp_" "${core_objects[@]}" "$obj/partialzip.o" "$obj/main.o" "$obj/AppDelegate.o" "$obj/ViewController.o" "$obj/kDFUUtil.o" "$RUNNER_TEMP/curl-7.33.0/lib/.libs/libcurl.a" -framework UIKit -framework Foundation -framework CoreFoundation -framework IOKit -framework Security -framework CFNetwork -L"$IPHONEOS93_SDK/usr/lib/system" -lcommonCrypto -lz -lbz2 -liconv -lobjc
           cp "$src/Info.plist" "$out/kDFUApp-test.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable kDFUApp_" "$out/kDFUApp-test.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier org.codex.kdfu-test" "$out/kDFUApp-test.app/Info.plist"
