@@ -12,7 +12,7 @@ permissions:
 jobs:
   build-kdfu-armv7:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout build repository
         uses: actions/checkout@v4
@@ -24,48 +24,71 @@ jobs:
           ref: master
           path: kDFUApp
 
-      - name: Show toolchain
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          xcode-select -p
-
-      - name: Install verified ARMv7 curl input
-        run: |
-          set -euo pipefail
-          f="vendor/libcurl.4.dylib"
-          test -f "$f"
-          file "$f"
-          lipo -info "$f"
-          shasum -a 256 "$f"
-          otool -L "$f"
-          cp "$f" kDFUApp/kDFUApp/libcurl.dylib
-          install_name_tool -id "@loader_path/libcurl.4.dylib" kDFUApp/kDFUApp/libcurl.dylib
-          otool -D kDFUApp/kDFUApp/libcurl.dylib
+      - name: Checkout xpwn headers
+        uses: actions/checkout@v4
+        with:
+          repository: planetbeing/xpwn
+          ref: master
+          path: xpwn
+          sparse-checkout: |
+            includes
 
       - name: Install iPhoneOS 9.3 SDK
         run: |
           set -euo pipefail
           sdk_archive="$RUNNER_TEMP/iPhoneOS9.3.sdk.tar.xz"
-          curl --fail --location --retry 3             "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS9.3.sdk.tar.xz"             --output "$sdk_archive"
+          curl --fail --location --retry 3 "https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS9.3.sdk.tar.xz" --output "$sdk_archive"
           tar -xJf "$sdk_archive" -C "$RUNNER_TEMP"
           test -f "$RUNNER_TEMP/iPhoneOS9.3.sdk/SDKSettings.plist"
           echo "IPHONEOS93_SDK=$RUNNER_TEMP/iPhoneOS9.3.sdk" >> "$GITHUB_ENV"
 
-      - name: Build separate unsigned kDFU app
-        working-directory: kDFUApp
+      - name: Build ARMv7 static libcurl with Secure Transport
         run: |
           set -euo pipefail
-          xcodebuild             -project kDFUApp.xcodeproj             -scheme kDFUApp             -configuration Release             -sdk "$IPHONEOS93_SDK"             -destination "generic/platform=iOS"             -derivedDataPath "$RUNNER_TEMP/kdfu-derived"             ARCHS=armv7             VALID_ARCHS=armv7             IPHONEOS_DEPLOYMENT_TARGET=9.3             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             build
+          curl_archive="$RUNNER_TEMP/curl-7.33.0.tar.gz"
+          curl --fail --location --retry 3 "https://curl.se/download/curl-7.33.0.tar.gz" --output "$curl_archive"
+          tar -xzf "$curl_archive" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/curl-7.33.0"
+          export CC="clang -target armv7-apple-ios9.3 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
+          export CFLAGS="-O2 -arch armv7"
+          export LDFLAGS="-arch armv7 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
+          ./configure --host=arm-apple-darwin --disable-shared --enable-static --with-secure-transport --without-libidn --disable-ldap --disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3 --disable-imap --disable-smtp --disable-gopher --disable-file
+          make -C lib -j2
+          test -f lib/.libs/libcurl.a
+          file lib/.libs/libcurl.a
 
-      - name: Validate and package separately
+      - name: Compile and link separate ARMv7 test app
         run: |
           set -euo pipefail
-          app="$(find "$RUNNER_TEMP/kdfu-derived/Build/Products" -type d -name 'kDFUApp.app' -print -quit)"
-          test -n "$app"
+          src="$GITHUB_WORKSPACE/kDFUApp/kDFUApp"
+          out="$RUNNER_TEMP/kdfu-out"
+          obj="$RUNNER_TEMP/kdfu-obj"
+          mkdir -p "$out/kDFUApp-test.app" "$obj"
+          sed -i '' 's/#import "libfragmentzip.h"/#import "libpartialzip.h"/' "$src/kDFUUtil.m"
+          common=( -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -fobjc-arc -I "$src" -I "$RUNNER_TEMP/curl-7.33.0/include" -I "$RUNNER_TEMP/curl-7.33.0/include/curl" -I "$GITHUB_WORKSPACE/xpwn/includes" -Wno-deprecated-declarations )
+          for f in main AppDelegate ViewController kDFUUtil; do
+            clang "${common[@]}" -c "$src/$f.m" -o "$obj/$f.o"
+          done
+          clang -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -fobjc-arc -ObjC -o "$out/kDFUApp-test.app/kDFUApp_" "$obj/main.o" "$obj/AppDelegate.o" "$obj/ViewController.o" "$obj/kDFUUtil.o" "$src/liblibpartialzip.a" "$src/libcrippy-1.0.a" "$RUNNER_TEMP/curl-7.33.0/lib/.libs/libcurl.a" -framework UIKit -framework Foundation -framework CoreFoundation -framework IOKit -framework Security -framework CFNetwork -lz -lbz2 -liconv -lobjc
+          cp "$src/Info.plist" "$out/kDFUApp-test.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable kDFUApp_" "$out/kDFUApp-test.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier org.codex.kdfu-test" "$out/kDFUApp-test.app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName kDFUApp-test" "$out/kDFUApp-test.app/Info.plist"
+          mkdir -p "$out/kDFUApp-test.app/Base.lproj"
+          ibtool --compile "$out/kDFUApp-test.app/Base.lproj/Main.storyboardc" "$src/Base.lproj/Main.storyboard"
+          ibtool --compile "$out/kDFUApp-test.app/Base.lproj/LaunchScreen.nib" "$src/Base.lproj/LaunchScreen.xib"
+          cp -R "$src/FirmwareBundles" "$out/kDFUApp-test.app/"
+          if command -v actool >/dev/null 2>&1; then actool --compile "$out/kDFUApp-test.app/Assets.car" --platform iphoneos --minimum-deployment-target 9.3 --sdkroot "$IPHONEOS93_SDK" "$src/Images.xcassets"; fi
+          chmod +x "$out/kDFUApp-test.app/kDFUApp_"
+
+      - name: Validate and package
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/kdfu-out/kDFUApp-test.app"
           test -f "$app/kDFUApp_"
           file "$app/kDFUApp_"
           lipo -info "$app/kDFUApp_"
+          otool -L "$app/kDFUApp_"
           mkdir -p artifact/Payload
           cp -R "$app" artifact/Payload/kDFUApp-test.app
           (cd artifact && zip -qry ../kDFUApp-armv7-test-unsigned.ipa Payload)
