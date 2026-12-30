@@ -54,9 +54,10 @@ jobs:
           curl --fail --location --retry 3 "https://curl.se/download/curl-7.33.0.tar.gz" --output "$curl_archive"
           tar -xzf "$curl_archive" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/curl-7.33.0"
+          trap 'tail -160 config.log' ERR
           export CC="clang -target armv7-apple-ios9.3 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
-          export CFLAGS="-O2 -arch armv7"
-          export LDFLAGS="-arch armv7 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
+          export CFLAGS="-O2"
+          export LDFLAGS="-isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
           ./configure --host=arm-apple-darwin --disable-shared --enable-static --with-secure-transport --without-libidn --disable-ldap --disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3 --disable-imap --disable-smtp --disable-gopher --disable-file
           make -C lib -j2
           test -f lib/.libs/libcurl.a
