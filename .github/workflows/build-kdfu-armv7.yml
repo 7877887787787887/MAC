@@ -1,0 +1,68 @@
+name: Build kDFU ARMv7 test artifact
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-kdfu-armv7:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: Checkout build repository
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream kDFU source
+        uses: actions/checkout@v4
+        with:
+          repository: tihmstar/kDFUApp
+          ref: master
+          path: kDFUApp
+
+      - name: Show toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Verify ARMv7 curl input
+        run: |
+          set -euo pipefail
+          f="kDFUApp/kDFUApp/libcurl.dylib"
+          test -f "$f"
+          file "$f"
+          test "$(file "$f")" = *"Mach-O"* || {
+            echo "::error::kDFUApp/libcurl.dylib is not a Mach-O library; the upstream file is only a placeholder."
+            exit 2
+          }
+          lipo -info "$f"
+
+      - name: Build separate unsigned kDFU app
+        working-directory: kDFUApp
+        run: |
+          set -euo pipefail
+          xcodebuild             -project kDFUApp.xcodeproj             -scheme kDFUApp             -configuration Release             -sdk iphoneos             -destination "generic/platform=iOS"             -derivedDataPath "$RUNNER_TEMP/kdfu-derived"             ARCHS=armv7             VALID_ARCHS="armv7"             IPHONEOS_DEPLOYMENT_TARGET=9.3             CODE_SIGNING_ALLOWED=NO             CODE_SIGNING_REQUIRED=NO             build
+
+      - name: Validate and package separately
+        run: |
+          set -euo pipefail
+          app="$(find "$RUNNER_TEMP/kdfu-derived/Build/Products" -type d -name 'kDFUApp.app' -print -quit)"
+          test -n "$app"
+          test -f "$app/kDFUApp_"
+          file "$app/kDFUApp_"
+          lipo -info "$app/kDFUApp_"
+          mkdir -p artifact/Payload
+          cp -R "$app" artifact/Payload/kDFUApp-test.app
+          (cd artifact && zip -qry ../kDFUApp-armv7-test-unsigned.ipa Payload)
+          shasum -a 256 kDFUApp-armv7-test-unsigned.ipa | tee kDFUApp-armv7-test-unsigned.ipa.sha256
+
+      - name: Upload separate test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kdfu-armv7-test-unsigned
+          retention-days: 7
+          path: |
+            kDFUApp-armv7-test-unsigned.ipa
+            kDFUApp-armv7-test-unsigned.ipa.sha256
