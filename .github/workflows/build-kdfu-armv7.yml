@@ -24,14 +24,19 @@ jobs:
           ref: master
           path: kDFUApp
 
-      - name: Checkout xpwn headers
+      - name: Checkout XPwn sources
         uses: actions/checkout@v4
         with:
           repository: planetbeing/xpwn
           ref: master
           path: xpwn
-          sparse-checkout: |
-            includes
+
+      - name: Checkout libpartialzip sources
+        uses: actions/checkout@v4
+        with:
+          repository: matteyeux/libpartialzip
+          ref: master
+          path: partialzip
 
       - name: Install iPhoneOS 9.3 SDK
         run: |
@@ -57,19 +62,35 @@ jobs:
           test -f lib/.libs/libcurl.a
           file lib/.libs/libcurl.a
 
-      - name: Compile and link separate ARMv7 test app
+      - name: Compile kDFU dependencies and app for ARMv7
         run: |
           set -euo pipefail
           src="$GITHUB_WORKSPACE/kDFUApp/kDFUApp"
+          xp="$GITHUB_WORKSPACE/xpwn"
           out="$RUNNER_TEMP/kdfu-out"
           obj="$RUNNER_TEMP/kdfu-obj"
           mkdir -p "$out/kDFUApp-test.app" "$obj"
           sed -i '' 's/#import "libfragmentzip.h"/#import "libpartialzip.h"/' "$src/kDFUUtil.m"
-          common=( -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -fobjc-arc -I "$src" -I "$RUNNER_TEMP/curl-7.33.0/include" -I "$RUNNER_TEMP/curl-7.33.0/include/curl" -I "$GITHUB_WORKSPACE/xpwn/includes" -Wno-deprecated-declarations )
-          for f in main AppDelegate ViewController kDFUUtil; do
-            clang "${common[@]}" -c "$src/$f.m" -o "$obj/$f.o"
+          cflags=( -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -arch armv7 -O2 -fcommon -ffunction-sections -I "$src" -I "$GITHUB_WORKSPACE/build/openssl-compat" -I "$xp/includes" -I "$GITHUB_WORKSPACE/partialzip/include" -I "$RUNNER_TEMP/curl-7.33.0/include" -I "$RUNNER_TEMP/curl-7.33.0/include/curl" -Wno-deprecated-declarations )
+          core_sources=(
+            "$xp/common/abstractfile.c"
+            "$xp/ipsw-patch/libxpwn.c"
+            "$xp/ipsw-patch/nor_files.c"
+            "$xp/ipsw-patch/img3.c"
+            "$xp/ipsw-patch/bspatch.c"
+            "$GITHUB_WORKSPACE/build/xpwn-compat/unsupported.c"
+          )
+          core_objects=()
+          for source in "${core_sources[@]}"; do
+            name="$(basename "$source" .c)"
+            clang "${cflags[@]}" -c "$source" -o "$obj/xpwn-$name.o"
+            core_objects+=("$obj/xpwn-$name.o")
           done
-          clang -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -fobjc-arc -ObjC -o "$out/kDFUApp-test.app/kDFUApp_" "$obj/main.o" "$obj/AppDelegate.o" "$obj/ViewController.o" "$obj/kDFUUtil.o" "$src/liblibpartialzip.a" "$src/libcrippy-1.0.a" "$RUNNER_TEMP/curl-7.33.0/lib/.libs/libcurl.a" -framework UIKit -framework Foundation -framework CoreFoundation -framework IOKit -framework Security -framework CFNetwork -lz -lbz2 -liconv -lobjc
+          clang "${cflags[@]}" -c "$GITHUB_WORKSPACE/partialzip/src/libpartialzip.c" -o "$obj/partialzip.o"
+          for f in main AppDelegate ViewController kDFUUtil; do
+            clang "${cflags[@]}" -fobjc-arc -c "$src/$f.m" -o "$obj/$f.o"
+          done
+          clang -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -arch armv7 -fobjc-arc -ObjC -Wl,-dead_strip -o "$out/kDFUApp-test.app/kDFUApp_" "${core_objects[@]}" "$obj/partialzip.o" "$obj/main.o" "$obj/AppDelegate.o" "$obj/ViewController.o" "$obj/kDFUUtil.o" "$RUNNER_TEMP/curl-7.33.0/lib/.libs/libcurl.a" -framework UIKit -framework Foundation -framework CoreFoundation -framework IOKit -framework Security -framework CFNetwork -framework CommonCrypto -lz -lbz2 -liconv -lobjc
           cp "$src/Info.plist" "$out/kDFUApp-test.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable kDFUApp_" "$out/kDFUApp-test.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier org.codex.kdfu-test" "$out/kDFUApp-test.app/Info.plist"
