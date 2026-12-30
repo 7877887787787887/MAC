@@ -58,7 +58,7 @@ jobs:
           export CC="clang -target armv7-apple-ios9.3 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
           export CFLAGS="-O2"
           export LDFLAGS="-isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
-          ./configure --host=arm-apple-darwin --disable-shared --enable-static --with-secure-transport --without-libidn --disable-ldap --disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3 --disable-imap --disable-smtp --disable-gopher --disable-file
+          # This is a compile-only cross build. Autoconf's native executable probe cannot run ARMv7 binaries on the hosted ARM64 runner; cache that probe and let the static-library compile validate the target.\n          export ac_cv_prog_cc_works=yes\n          export ac_cv_prog_cc_cross=yes\n          export ac_cv_c_compiler_gnu=no\n          export AR=ar\n          export RANLIB=ranlib\n          ./configure --host=arm-apple-darwin --disable-shared --enable-static --with-secure-transport --without-libidn --disable-ldap --disable-rtsp --disable-dict --disable-telnet --disable-tftp --disable-pop3 --disable-imap --disable-smtp --disable-gopher --disable-file
           make -C lib -j2
           test -f lib/.libs/libcurl.a
           file lib/.libs/libcurl.a
@@ -72,7 +72,7 @@ jobs:
           obj="$RUNNER_TEMP/kdfu-obj"
           mkdir -p "$out/kDFUApp-test.app" "$obj"
           sed -i '' 's/#import "libfragmentzip.h"/#import "libpartialzip.h"/' "$src/kDFUUtil.m"
-          cflags=( -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -arch armv7 -O2 -fcommon -ffunction-sections -I "$src" -I "$GITHUB_WORKSPACE/build/openssl-compat" -I "$xp/includes" -I "$GITHUB_WORKSPACE/partialzip/include" -I "$RUNNER_TEMP/curl-7.33.0/include" -I "$RUNNER_TEMP/curl-7.33.0/include/curl" -Wno-deprecated-declarations )
+          cflags=( -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -O2 -fcommon -ffunction-sections -I "$src" -I "$GITHUB_WORKSPACE/build/openssl-compat" -I "$xp/includes" -I "$GITHUB_WORKSPACE/partialzip/include" -I "$RUNNER_TEMP/curl-7.33.0/include" -I "$RUNNER_TEMP/curl-7.33.0/include/curl" -Wno-deprecated-declarations )
           core_sources=(
             "$xp/common/abstractfile.c"
             "$xp/ipsw-patch/libxpwn.c"
@@ -91,7 +91,7 @@ jobs:
           for f in main AppDelegate ViewController kDFUUtil; do
             clang "${cflags[@]}" -fobjc-arc -c "$src/$f.m" -o "$obj/$f.o"
           done
-          clang -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -arch armv7 -fobjc-arc -ObjC -Wl,-dead_strip -o "$out/kDFUApp-test.app/kDFUApp_" "${core_objects[@]}" "$obj/partialzip.o" "$obj/main.o" "$obj/AppDelegate.o" "$obj/ViewController.o" "$obj/kDFUUtil.o" "$RUNNER_TEMP/curl-7.33.0/lib/.libs/libcurl.a" -framework UIKit -framework Foundation -framework CoreFoundation -framework IOKit -framework Security -framework CFNetwork -framework CommonCrypto -lz -lbz2 -liconv -lobjc
+          clang -target armv7-apple-ios9.3 -isysroot "$IPHONEOS93_SDK" -miphoneos-version-min=9.3 -fobjc-arc -ObjC -Wl,-dead_strip -o "$out/kDFUApp-test.app/kDFUApp_" "${core_objects[@]}" "$obj/partialzip.o" "$obj/main.o" "$obj/AppDelegate.o" "$obj/ViewController.o" "$obj/kDFUUtil.o" "$RUNNER_TEMP/curl-7.33.0/lib/.libs/libcurl.a" -framework UIKit -framework Foundation -framework CoreFoundation -framework IOKit -framework Security -framework CFNetwork -framework CommonCrypto -lz -lbz2 -liconv -lobjc
           cp "$src/Info.plist" "$out/kDFUApp-test.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable kDFUApp_" "$out/kDFUApp-test.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier org.codex.kdfu-test" "$out/kDFUApp-test.app/Info.plist"
