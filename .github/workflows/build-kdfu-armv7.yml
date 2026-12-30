@@ -60,6 +60,7 @@ jobs:
           set -e
           output=""
           compile_only=0
+          preprocess_only=0
           previous=""
           for arg in "$@"; do
             if [[ "$previous" == "-o" ]]; then
@@ -74,8 +75,11 @@ jobs:
             if [[ "$arg" == "-c" ]]; then
               compile_only=1
             fi
+            if [[ "$arg" == "-E" ]]; then
+              preprocess_only=1
+            fi
           done
-          if [[ "$compile_only" == 0 && ( "$output" == *conftest* || "$output" == "a.out" || "$output" == "b.out" || -z "$output" ) ]]; then
+          if [[ "$compile_only" == 0 && "$preprocess_only" == 0 && ( "$output" == *conftest* || "$output" == "a.out" || "$output" == "b.out" || -z "$output" ) ]]; then
             : > "${output:-a.out}"
             exit 0
           fi
@@ -83,6 +87,7 @@ jobs:
           EOF
           chmod +x "$RUNNER_TEMP/armv7-cc-wrapper"
           export CC="$RUNNER_TEMP/armv7-cc-wrapper"
+          export CPP="$RUNNER_TEMP/armv7-cc-wrapper -E"
           export CFLAGS="-O2 -target armv7-apple-ios9.3 -isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
           export LDFLAGS="-isysroot $IPHONEOS93_SDK -miphoneos-version-min=9.3"
           export ac_cv_c_compiler_gnu=no
